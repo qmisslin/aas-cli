@@ -915,7 +915,7 @@ On macOS and Linux:
 
 ```bash
 AAS_CLI_PERFORMANCE_LARGE=1 \
-python3 tests/run_all.py ./build/aas-cli
+python3 tests/run_all.py ./build/aas-cli --include-performance
 ```
 
 On Windows:
@@ -923,7 +923,7 @@ On Windows:
 ```powershell
 $env:AAS_CLI_PERFORMANCE_LARGE = "1"
 
-python tests/run_all.py .\build\Release\aas-cli.exe
+python tests/run_all.py .\build\Release\aas-cli.exe --include-performance
 ```
 
 ### 11.6 Measurement output

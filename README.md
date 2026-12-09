@@ -497,7 +497,7 @@ python3 tests/run_all.py ./build/aas-cli
 Run the complete suite with extended performance benchmarks:
 
 ```bash
-AAS_CLI_PERFORMANCE_LARGE=1 python3 tests/run_all.py ./build/aas-cli
+AAS_CLI_PERFORMANCE_LARGE=1 python3 tests/run_all.py ./build/aas-cli --include-performance
 ```
 
 The integration scenario reproduces a complete digital twin artifact lifecycle, including geometry revisions, simulation results, operator trajectories, dose assessments, provenance obsolescence and compatibility restoration.
