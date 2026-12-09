@@ -1,0 +1,12 @@
+{
+    "name": "aas-cli",
+    "version": "0.1.0",
+    "dependencies": [
+        "nlohmann-json",
+        "expat",
+        "tl-optional",
+        "tl-expected",
+        "openssl"
+    ],
+    "builtin-baseline": "91b17dd72add5718332e9a2bf55497e2b126b0a0"
+}
