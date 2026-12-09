@@ -3127,16 +3127,26 @@ private:
                     true,
                     false
                 );
-        } catch (const json::exception& error) {
-            throw ProtocolException(
-                "AAS_PARSE_ERROR",
-                "Manifest contains invalid JSON",
-                json{
-                    {"path", FileManager::toUtf8(path)},
-                    {"reason", error.what()}
+                } catch (const json::parse_error& error) {
+                    throw ProtocolException(
+                        "AAS_PARSE_ERROR",
+                        "Manifest contains invalid JSON",
+                        json{
+                            {"path", FileManager::toUtf8(path)},
+                            {"byte", error.byte},
+                            {"parserErrorId", error.id}
+                        }
+                    );
+                } catch (const json::exception& error) {
+                    throw ProtocolException(
+                        "AAS_PARSE_ERROR",
+                        "Manifest contains invalid JSON",
+                        json{
+                            {"path", FileManager::toUtf8(path)},
+                            {"parserErrorId", error.id}
+                        }
+                    );
                 }
-            );
-        }
 
         if (duplicateFound) {
             throw ProtocolException(
