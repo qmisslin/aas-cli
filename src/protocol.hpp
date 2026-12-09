@@ -4,7 +4,9 @@
 
 #include <stdexcept>
 #include <string>
+#include <unordered_set>
 #include <utility>
+#include <vector>
 
 namespace aas_editor {
 
@@ -32,8 +34,8 @@ public:
     )
         : std::runtime_error(message),
           code_(std::move(code)),
-          details_(std::move(details)),
-          responseId_(std::move(responseId)) {}
+          details_(normalizeDetails(std::move(details))),
+          responseId_(normalizeResponseId(std::move(responseId))) {}
 
     const std::string& code() const noexcept {
         return code_;
@@ -51,83 +53,63 @@ private:
     std::string code_;
     json details_;
     json responseId_;
+
+    static json normalizeDetails(json details) {
+        if (!details.is_object()) {
+            return json::object();
+        }
+
+        return details;
+    }
+
+    static json normalizeResponseId(json id) {
+        if (!id.is_string()) {
+            return nullptr;
+        }
+
+        if (id.get_ref<const std::string&>().empty()) {
+            return nullptr;
+        }
+
+        return id;
+    }
 };
 
-class JsonlProtocol {
+class JsonlProtocol final {
 public:
-    static ProtocolRequest parseRequest(const std::string& line) {
-        json document;
+    JsonlProtocol() = delete;
 
-        try {
-            document = json::parse(line);
-        } catch (const json::exception&) {
-            throw ProtocolException(
-                "INVALID_JSON",
-                "Invalid JSONL request"
-            );
-        }
+    static ProtocolRequest parseRequest(const std::string& line) {
+        const ParseResult parsed = parseJson(line);
+
+        const json& document = parsed.document;
 
         if (!document.is_object()) {
             throw ProtocolException(
                 "INVALID_JSON",
-                "Request must be a JSON object"
+                "JSONL request must be a JSON object"
             );
         }
 
-        json responseId = nullptr;
+        const json responseId = parsed.duplicateRootId
+            ? json(nullptr)
+            : extractResponseId(document);
 
-        if (
-            document.contains("id") &&
-            document.at("id").is_string() &&
-            !document.at("id").get_ref<const std::string&>().empty()
-        ) {
-            responseId = document.at("id");
-        }
-
-        if (
-            document.size() != 3 ||
-            !document.contains("id") ||
-            !document.contains("command") ||
-            !document.contains("params")
-        ) {
+        if (parsed.hasDuplicateKey) {
             throw ProtocolException(
                 "INVALID_PARAMETERS",
-                "Request must contain exactly id, command and params",
-                json::object(),
+                "Duplicate JSON object key",
+                json{
+                    {"field", parsed.duplicateKey}
+                },
                 responseId
             );
         }
 
-        if (
-            !document.at("id").is_string() ||
-            document.at("id").get_ref<const std::string&>().empty()
-        ) {
-            throw ProtocolException(
-                "INVALID_PARAMETERS",
-                "Request id must be a non-empty string"
-            );
-        }
-
-        if (
-            !document.at("command").is_string() ||
-            document.at("command").get_ref<const std::string&>().empty()
-        ) {
-            throw ProtocolException(
-                "INVALID_PARAMETERS",
-                "Request command must be a non-empty string",
-                json::object(),
-                responseId
-            );
-        }
-
-        if (!document.at("params").is_object()) {
-            throw ProtocolException(
-                "INVALID_PARAMETERS",
-                "Request params must be an object",
-                json::object(),
-                responseId
-            );
-        }
+        validateRequestFields(document, responseId);
+        validateRequestId(document);
+        validateCommand(document, responseId);
+        validateParameters(document, responseId);
 
         return ProtocolRequest{
             document.at("id").get<std::string>(),
@@ -141,7 +123,7 @@ public:
         json result
     ) {
         return json{
-            {"id", id},
+            {"id", normalizeResponseId(id)},
             {"ok", true},
             {"result", std::move(result)}
         };
@@ -152,18 +134,273 @@ public:
         const ProtocolError& error
     ) {
         return json{
-            {"id", id},
+            {"id", normalizeResponseId(id)},
             {"ok", false},
             {"error", {
                 {"code", error.code},
                 {"message", error.message},
-                {"details", error.details}
+                {
+                    "details",
+                    error.details.is_object()
+                        ? error.details
+                        : json::object()
+                }
             }}
         };
     }
 
+    static json createErrorResponse(
+        const ProtocolException& error
+    ) {
+        return createErrorResponse(
+            error.responseId(),
+            ProtocolError{
+                error.code(),
+                error.what(),
+                error.details()
+            }
+        );
+    }
+
     static std::string serializeResponse(const json& response) {
-        return response.dump();
+        return response.dump(
+            -1,
+            ' ',
+            false,
+            json::error_handler_t::strict
+        );
+    }
+
+    static bool isEmptyLine(const std::string& line) noexcept {
+        return line.find_first_not_of(" \t\r\n")
+            == std::string::npos;
+    }
+
+private:
+    struct ParseResult {
+        json document;
+        bool hasDuplicateKey = false;
+        bool duplicateRootId = false;
+        std::string duplicateKey;
+    };
+
+    static ParseResult parseJson(const std::string& line) {
+        ParseResult result;
+
+        std::vector<std::unordered_set<std::string>> objectKeys;
+
+        const json::parser_callback_t callback = [
+            &result,
+            &objectKeys
+        ](
+            int depth,
+            json::parse_event_t event,
+            json& value
+        ) -> bool {
+            switch (event) {
+                case json::parse_event_t::object_start:
+                    objectKeys.emplace_back();
+                    break;
+
+                case json::parse_event_t::key: {
+                    if (objectKeys.empty()) {
+                        throw std::logic_error(
+                            "Unexpected JSON object key"
+                        );
+                    }
+
+                    const auto& key =
+                        value.get_ref<const std::string&>();
+
+                    auto& keys = objectKeys.back();
+
+                    const bool inserted = keys.insert(key).second;
+
+                    if (!inserted) {
+                        if (!result.hasDuplicateKey) {
+                            result.hasDuplicateKey = true;
+                            result.duplicateKey = key;
+                        }
+
+                        if (
+                            depth == 1 &&
+                            objectKeys.size() == 1 &&
+                            key == "id"
+                        ) {
+                            result.duplicateRootId = true;
+                        }
+                    }
+
+                    break;
+                }
+
+                case json::parse_event_t::object_end:
+                    if (objectKeys.empty()) {
+                        throw std::logic_error(
+                            "Unexpected JSON object end"
+                        );
+                    }
+
+                    objectKeys.pop_back();
+                    break;
+
+                case json::parse_event_t::array_start:
+                case json::parse_event_t::array_end:
+                case json::parse_event_t::value:
+                    break;
+            }
+
+            return true;
+        };
+
+        try {
+            result.document = json::parse(
+                line,
+                callback,
+                true,
+                false
+            );
+        } catch (const json::exception&) {
+            throw ProtocolException(
+                "INVALID_JSON",
+                "Invalid JSONL request",
+                json::object(),
+                nullptr
+            );
+        }
+
+        return result;
+    }
+
+    static json normalizeResponseId(const json& id) {
+        if (!id.is_string()) {
+            return nullptr;
+        }
+
+        if (id.get_ref<const std::string&>().empty()) {
+            return nullptr;
+        }
+
+        return id;
+    }
+
+    static json extractResponseId(const json& document) {
+        if (!document.is_object()) {
+            return nullptr;
+        }
+
+        const auto iterator = document.find("id");
+
+        if (iterator == document.end()) {
+            return nullptr;
+        }
+
+        return normalizeResponseId(*iterator);
+    }
+
+    static void validateRequestFields(
+        const json& document,
+        const json& responseId
+    ) {
+        static const std::unordered_set<std::string> allowedFields{
+            "id",
+            "command",
+            "params"
+        };
+
+        for (
+            auto iterator = document.begin();
+            iterator != document.end();
+            ++iterator
+        ) {
+            if (allowedFields.count(iterator.key()) == 0) {
+                throw ProtocolException(
+                    "INVALID_PARAMETERS",
+                    "Unknown request field: " + iterator.key(),
+                    json{
+                        {"field", iterator.key()}
+                    },
+                    responseId
+                );
+            }
+        }
+
+        for (const char* field : {"id", "command", "params"}) {
+            if (!document.contains(field)) {
+                throw ProtocolException(
+                    "INVALID_PARAMETERS",
+                    "Missing required request field: " +
+                        std::string(field),
+                    json{
+                        {"field", field}
+                    },
+                    responseId
+                );
+            }
+        }
+    }
+
+    static void validateRequestId(const json& document) {
+        const json& id = document.at("id");
+
+        if (
+            !id.is_string() ||
+            id.get_ref<const std::string&>().empty()
+        ) {
+            throw ProtocolException(
+                "INVALID_PARAMETERS",
+                "Request id must be a non-empty string",
+                json{
+                    {"field", "id"},
+                    {"expectedType", "non-empty string"},
+                    {"actualType", id.type_name()}
+                },
+                nullptr
+            );
+        }
+    }
+
+    static void validateCommand(
+        const json& document,
+        const json& responseId
+    ) {
+        const json& command = document.at("command");
+
+        if (
+            !command.is_string() ||
+            command.get_ref<const std::string&>().empty()
+        ) {
+            throw ProtocolException(
+                "INVALID_PARAMETERS",
+                "Request command must be a non-empty string",
+                json{
+                    {"field", "command"},
+                    {"expectedType", "non-empty string"},
+                    {"actualType", command.type_name()}
+                },
+                responseId
+            );
+        }
+    }
+
+    static void validateParameters(
+        const json& document,
+        const json& responseId
+    ) {
+        const json& params = document.at("params");
+
+        if (!params.is_object()) {
+            throw ProtocolException(
+                "INVALID_PARAMETERS",
+                "Request params must be a JSON object",
+                json{
+                    {"field", "params"},
+                    {"expectedType", "object"},
+                    {"actualType", params.type_name()}
+                },
+                responseId
+            );
+        }
     }
 };
 
