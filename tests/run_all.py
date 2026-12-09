@@ -1,25 +1,60 @@
+import argparse
 import os
 import sys
 import unittest
+
 from pathlib import Path
 
 
 def main():
-    if len(sys.argv) != 2:
-        print("Usage: python tests/run_all.py <executable>")
-        return 1
+    parser = argparse.ArgumentParser(
+        description="Run the aas-cli automated test suite."
+    )
 
-    executable = Path(sys.argv[1]).resolve()
+    parser.add_argument(
+        "executable",
+        type=Path,
+        help="Path to the aas-cli executable"
+    )
+
+    parser.add_argument(
+        "--include-performance",
+        action="store_true",
+        help="Include performance benchmarks"
+    )
+
+    args = parser.parse_args()
+
+    executable = args.executable.resolve()
 
     if not executable.is_file():
-        print(f"Executable not found: {executable}")
-        return 1
+        parser.error(f"Executable not found: {executable}")
 
     os.environ["AAS_CLI_EXECUTABLE"] = str(executable)
 
-    suite = unittest.defaultTestLoader.discover(
-        str(Path(__file__).resolve().parent),
-        pattern="test_*.py"
+    test_directory = Path(__file__).resolve().parent
+
+    loader = unittest.TestLoader()
+    suite = unittest.TestSuite()
+
+    for test_file in sorted(test_directory.glob("test_*.py")):
+        if (
+            test_file.name == "test_performance.py"
+            and not args.include_performance
+        ):
+            continue
+
+        suite.addTests(
+            loader.discover(
+                str(test_directory),
+                pattern=test_file.name
+            )
+        )
+
+    print(
+        "Performance benchmarks: "
+        + ("enabled" if args.include_performance else "disabled"),
+        flush=True
     )
 
     result = unittest.TextTestRunner(

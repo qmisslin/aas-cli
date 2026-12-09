@@ -704,7 +704,7 @@ The runner:
 4. Executes the complete suite.
 5. Returns a non-zero exit status if tests fail.
 
-The standard performance benchmarks are included.
+Performance benchmarks are excluded by default. Use the `--include-performance` option to include them.
 
 ### 10.4 Run an individual test module
 
