@@ -93,3 +93,5 @@ Desktop.ini
 __pycache__/
 *.pyc
 .pytest_cache/
+
+specs.md
