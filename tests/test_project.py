@@ -106,7 +106,7 @@ class ProjectTests(CliTestCase):
 
         self.assertEqual(
             project["path"],
-            str(self.manifest)
+            self.manifest.as_posix()
         )
 
         self.assertEqual(

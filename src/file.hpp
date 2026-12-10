@@ -1440,41 +1440,35 @@ private:
         }
 
 #ifdef _WIN32
-        [[noreturn]] void throwWindowsReadError(
-            DWORD error,
-            const std::string& message
-        ) const {
-            std::string code =
-                "FILE_READ_ERROR";
+            [[noreturn]] void throwWindowsReadError(
+                DWORD error,
+                const std::string& message
+            ) const {
+                std::string code =
+                    "FILE_READ_ERROR";
 
-            if (
-                error == ERROR_FILE_NOT_FOUND ||
-                error == ERROR_PATH_NOT_FOUND
-            ) {
-                code = "FILE_NOT_FOUND";
-            } else if (
-                error == ERROR_INVALID_NAME ||
-                error == ERROR_BAD_PATHNAME ||
-                error == ERROR_DIRECTORY
-            ) {
-                code = "INVALID_FILE_PATH";
-            }
-
-            const std::error_code systemError(
-                static_cast<int>(error),
-                std::system_category()
-            );
-
-            throw ProtocolException(
-                code,
-                message,
-                json{
-                    {"path", relativePath_},
-                    {"reason", systemError.message()},
-                    {"nativeCode", error}
+                if (
+                    error == ERROR_FILE_NOT_FOUND ||
+                    error == ERROR_PATH_NOT_FOUND
+                ) {
+                    code = "FILE_NOT_FOUND";
+                } else if (
+                    error == ERROR_INVALID_NAME ||
+                    error == ERROR_BAD_PATHNAME ||
+                    error == ERROR_DIRECTORY
+                ) {
+                    code = "INVALID_FILE_PATH";
                 }
-            );
-        }
+
+                throw ProtocolException(
+                    code,
+                    message,
+                    json{
+                        {"path", relativePath_},
+                        {"nativeCode", error}
+                    }
+                );
+            }
 #else
         [[noreturn]] void throwPosixReadError(
             int error,
