@@ -1,0 +1,26 @@
+aas-cli
+
+This software is licensed under the Apache License, Version 2.0.
+
+This software incorporates or depends on third-party components
+distributed under their respective licenses:
+
+- Eclipse AAS Core 3.1 C++ SDK
+- nlohmann/json
+- OpenSSL
+- Expat
+- tl-optional
+- tl-expected
+
+The Eclipse AAS Core SDK includes material derived from the Asset
+Administration Shell specifications published by the Industrial
+Digital Twin Association e. V. under the Creative Commons
+Attribution 4.0 International License.
+
+https://industrialdigitaltwin.io/aas-specifications/
+https://creativecommons.org/licenses/by/4.0/
+
+Third-party license and copyright notices are included in the
+licenses directory of binary distributions.
+
+Third-party components remain subject to their respective licenses.

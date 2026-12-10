@@ -1,5 +1,12 @@
 # aas-cli
 
+[![License](https://img.shields.io/github/license/qmisslin/aas-cli)](LICENSE)
+[![GitHub release](https://img.shields.io/github/v/release/qmisslin/aas-cli)](https://github.com/qmisslin/aas-cli/releases/latest)
+[![GitHub downloads](https://img.shields.io/github/downloads/qmisslin/aas-cli/total)](https://github.com/qmisslin/aas-cli/releases)
+![C++17](https://img.shields.io/badge/C%2B%2B-17-blue)
+![AAS](https://img.shields.io/badge/AAS-3.1-blue)
+![Protocol](https://img.shields.io/badge/Protocol-JSONL-blue)
+
 `aas-cli` is a cross-platform C++17 command-line application for managing Asset Administration Shell (AAS) digital twin projects, versioned external resources, file integrity and semantic provenance through a synchronous JSON Lines (JSONL) API.
 
 It is designed to operate as a persistent child process controlled by external applications through standard input and standard output.
@@ -288,6 +295,16 @@ The profile is specific to `aas-cli`; it is not an official IDTA standardized su
 
 Supported additional native AAS content is preserved during business operations and serialization.
 
+## Downloads
+
+Precompiled binaries are available from the [GitHub Releases](https://github.com/qmisslin/aas-cli/releases) page.
+
+Extract the distribution archive and run the executable from a terminal or as a persistent child process.
+
+SHA-256 checksums are provided alongside release archives.
+
+For other platforms, see [build.md](build.md).
+
 ## Requirements
 
 - C++17-compatible compiler.
@@ -547,3 +564,11 @@ Atomic manifest publication protects normal save operations but does not constit
 - [OpenSSL](https://www.openssl.org/)
 - [vcpkg](https://github.com/microsoft/vcpkg)
 - [ifc-cli](https://github.com/qmisslin/ifc-cli)
+
+## License
+
+This project is licensed under the Apache License, Version 2.0.
+
+See [LICENSE](LICENSE) for the full license text and [NOTICE](NOTICE) for third-party attribution notices.
+
+Third-party dependencies remain subject to their respective licenses.
